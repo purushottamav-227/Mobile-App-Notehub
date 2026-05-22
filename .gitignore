@@ -1,0 +1,7 @@
+.expo/
+expo.log
+expo.err.log
+node_modules/
+backend/node_modules/
+backend/dist/
+backend/.env

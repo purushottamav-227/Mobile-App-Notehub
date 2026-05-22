@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "NoteHub",
+    "slug": "notehub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#4f46e5"
+      },
+      "edgeToEdgeEnabled": true
+    }
+  }
+}
