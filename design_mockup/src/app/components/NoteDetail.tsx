@@ -1,5 +1,6 @@
 import { ArrowLeft, Heart, Share2, Download, User, Clock, FileText, BookOpen } from 'lucide-react';
 import { useApp, Note } from '../context/AppContext';
+import { apiClient } from '../../lib/api';
 import { toast } from 'sonner';
 
 export function NoteDetail({ note, onBack }: { note: Note; onBack: () => void }) {
@@ -16,13 +17,41 @@ export function NoteDetail({ note, onBack }: { note: Note; onBack: () => void })
     toast.success(isLiked ? 'Removed from favorites' : 'Added to favorites');
   };
 
-  const handleDownload = () => {
+  const handleViewPdf = () => {
+    if (!note.fileUrl) {
+      toast.error('This note does not have a PDF link yet.');
+      return;
+    }
+
+    const viewUrl = note.fileUrl.startsWith('http') ? note.fileUrl : apiClient.viewPDF(note.id);
+    window.open(viewUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownload = async () => {
     if (isGuest) {
       toast.error('Please login to download notes');
       return;
     }
-    downloadNote(note.id);
-    toast.success('Download started!');
+
+    try {
+      if (note.fileUrl?.startsWith('http')) {
+        window.open(note.fileUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        const blob = await apiClient.downloadPDF(note.id);
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${note.title || 'note'}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      }
+      await downloadNote(note.id);
+      toast.success('Download started!');
+    } catch {
+      toast.error('Unable to download this PDF right now.');
+    }
   };
 
   const handleShare = () => {
@@ -167,6 +196,13 @@ export function NoteDetail({ note, onBack }: { note: Note; onBack: () => void })
                 className={`p-3 rounded-xl ${darkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-200'} border-2`}
               >
                 <Share2 className={`w-6 h-6 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+              </button>
+              <button
+                onClick={handleViewPdf}
+                className={`flex-1 py-3 px-4 rounded-xl font-medium flex items-center justify-center gap-2 border-2 ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+              >
+                <BookOpen className="w-5 h-5" />
+                View PDF
               </button>
               <button
                 onClick={handleDownload}

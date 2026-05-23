@@ -1,49 +1,75 @@
 import { Upload, FileText, X, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { apiClient } from '../../lib/api';
 import { toast } from 'sonner';
 
 export function NoteUpload({ onBack }: { onBack: () => void }) {
-  const { addNote, user, darkMode } = useApp();
+  const { user, darkMode, refreshNotes } = useApp();
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+      const selectedFile = e.target.files[0];
+      
+      // Validate PDF
+      if (selectedFile.type !== 'application/pdf') {
+        toast.error('Please select a PDF file');
+        return;
+      }
+
+      setFile(selectedFile);
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!file || !title || !subject || !pages) {
       toast.error('Please fill all required fields');
       return;
     }
 
-    const colors = ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
-    const randomColor = colors[Math.floor(Math.random() * colors.length)];
 
-    addNote({
-      title,
-      subject,
-      author: user?.name || 'Unknown',
-      authorId: user?.id || '',
-      pages: parseInt(pages),
-      thumbnail: randomColor,
-      status: 'pending',
-      description
-    });
+    if (!user || !localStorage.getItem('authToken')) {
+      toast.error('You must be logged in to upload notes');
+      return;
+    }
 
-    toast.success('Note uploaded successfully! It will be reviewed by admin.');
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('pdf', file);
+      formData.append('title', title);
+      formData.append('subject', subject);
+      formData.append('description', description);
+      formData.append('pages', pages);
+
+      const token = localStorage.getItem('authToken') || '';
+      await apiClient.uploadPDF(formData, token);
+
+      toast.success('Note uploaded successfully! It will be reviewed by admin.');
+      
+      // Refresh notes list
+      await refreshNotes();
+      
+      // Reset form
     setTitle('');
     setSubject('');
     setDescription('');
     setFile(null);
     setPages('');
-    onBack();
+      
+      onBack();
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || 'Failed to upload PDF';
+      toast.error(errorMessage);
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -70,7 +96,7 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
           {/* File Upload */}
           <div>
             <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>
-              Upload File *
+              Upload PDF File *
             </label>
             {!file ? (
               <label className={`flex flex-col items-center justify-center h-40 border-2 border-dashed ${darkMode ? 'border-gray-600 bg-gray-800 hover:bg-gray-750' : 'border-gray-300 bg-white hover:bg-gray-50'} rounded-2xl cursor-pointer transition-colors`}>
@@ -81,6 +107,7 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
                   type="file"
                   accept=".pdf"
                   onChange={handleFileChange}
+                                   disabled={uploading}
                   className="hidden"
                 />
               </label>
@@ -99,6 +126,7 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
                 </div>
                 <button
                   onClick={() => setFile(null)}
+                                   disabled={uploading}
                   className={`p-1.5 rounded-full ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-100'} flex-shrink-0`}
                 >
                   <X className={`w-4 h-4 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`} />
@@ -117,7 +145,8 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Data Structures Complete Notes"
-              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none`}
+              disabled={uploading}
+              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none disabled:opacity-50`}
             />
           </div>
 
@@ -129,7 +158,8 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
             <select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none`}
+              disabled={uploading}
+              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none disabled:opacity-50`}
             >
               <option value="">Select a subject</option>
               <option value="Computer Science">Computer Science</option>
@@ -154,7 +184,8 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
               onChange={(e) => setPages(e.target.value)}
               placeholder="e.g., 45"
               min="1"
-              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none`}
+              disabled={uploading}
+              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none disabled:opacity-50`}
             />
           </div>
 
@@ -167,8 +198,9 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Add a brief description of your notes..."
+              disabled={uploading}
               rows={4}
-              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-none`}
+              className={`w-full px-4 py-3 ${darkMode ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900'} border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-none disabled:opacity-50`}
             />
           </div>
 
@@ -185,10 +217,10 @@ export function NoteUpload({ onBack }: { onBack: () => void }) {
       <div className={`p-4 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} border-t`}>
         <button
           onClick={handleSubmit}
-          disabled={!file || !title || !subject || !pages}
+           disabled={!file || !title || !subject || !pages || uploading}
           className="w-full py-3.5 bg-indigo-600 text-white rounded-xl font-medium disabled:bg-gray-400 disabled:cursor-not-allowed active:scale-98 transition-transform"
         >
-          Upload Notes
+           {uploading ? 'Uploading...' : 'Upload Notes'}
         </button>
       </div>
     </div>

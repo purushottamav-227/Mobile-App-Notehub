@@ -1,13 +1,29 @@
 import { User, FileText, Heart, Download, Settings, LogOut, Shield, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { apiClient } from '../../lib/api';
 import { AccountSettings } from './AccountSettings';
 import { MyUploads } from './MyUploads';
+import { ProfilePictureUpload } from './ProfilePictureUpload';
 
 export function ProfileScreen({ onLogout }: { onLogout: () => void }) {
-  const { user, darkMode, toggleDarkMode, userActivity } = useApp();
+  const { user, darkMode, toggleDarkMode, userActivity, updateUser } = useApp();
   const [showSettings, setShowSettings] = useState(false);
   const [showMyUploads, setShowMyUploads] = useState(false);
+
+  const handleProfilePictureUpload = async (file: File) => {
+    if (!user) {
+      throw new Error('Please sign in to update your profile picture.');
+    }
+
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+      throw new Error('Authentication token is missing.');
+    }
+
+    const updatedProfile = await apiClient.uploadProfilePicture(user.id, file, token);
+    updateUser(user.id, { profilePicture: updatedProfile.profilePictureUrl });
+  };
 
   if (showSettings) {
     return <AccountSettings onBack={() => setShowSettings(false)} />;
@@ -29,9 +45,12 @@ export function ProfileScreen({ onLogout }: { onLogout: () => void }) {
         {/* Profile Info */}
         <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} px-6 py-8 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
           <div className="flex flex-col items-center">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-indigo-400 to-purple-400 flex items-center justify-center mb-4">
-              <User className="w-12 h-12 text-white" />
-            </div>
+            <ProfilePictureUpload
+              onUpload={handleProfilePictureUpload}
+              currentImage={user?.profilePicture}
+              userName={user?.name || 'User'}
+              darkMode={darkMode}
+            />
             <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>{user?.name}</h2>
             <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{user?.email}</p>
             {user?.role === 'admin' && (

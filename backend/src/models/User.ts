@@ -7,6 +7,7 @@ export interface UserDocument {
   email: string;
   passwordHash: string;
   role: Role;
+  profilePicture?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,7 +18,8 @@ const userSchema = new Schema<UserDocument>(
     lastName: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
-    role: { type: String, enum: roles, required: true }
+    role: { type: String, enum: roles, required: true },
+    profilePicture: { type: String, trim: true }
   },
   {
     timestamps: true
